@@ -1,0 +1,2 @@
+python-kasa>=0.7
+matplotlib>=3.8

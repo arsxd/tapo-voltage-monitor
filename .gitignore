@@ -1,0 +1,8 @@
+# measurement data — timestamps reveal when you are (not) at home
+power_log.csv
+*.png
+!screenshots/*.png
+
+.env
+__pycache__/
+*.pyc

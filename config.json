@@ -1,0 +1,10 @@
+{
+  "plugs": {
+    "living_room": "192.168.1.135",
+    "bedroom": "192.168.1.129"
+  },
+  "interval_seconds": 3,
+  "dashboard_port": 8765,
+  "voltage_norm": [207, 253],
+  "log_file": "power_log.csv"
+}
