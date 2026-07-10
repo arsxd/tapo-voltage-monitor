@@ -67,7 +67,7 @@ Open a terminal (on Windows: press Start, type `powershell`, Enter) and run
 these one by one:
 
 ```
-git clone https://github.com/olehzhelyapov/tapo-voltage-monitor
+git clone https://github.com/KartoshaHv/tapo-voltage-monitor
 cd tapo-voltage-monitor
 pip install -r requirements.txt
 ```
