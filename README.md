@@ -16,7 +16,10 @@ get it out.
 
 It records the voltage every few seconds and shows a friendly page in your
 browser: a chart, live numbers, and a list of every moment the voltage went
-outside the safe range. A week of such records is solid evidence for a
+outside the safe range. It also detects **blackouts**: the plug has an
+internal "seconds since power came back" counter, and when that counter
+resets, the tool knows the power was out — even if your computer was off
+during the outage. A week of such records is solid evidence for a
 conversation with your utility company.
 
 ![dashboard](screenshots/dashboard.png)
@@ -140,6 +143,10 @@ or the recording will keep pausing.
 - The way we read voltage is unofficial (TP-Link doesn't document it). A
   future firmware update could remove it — in that case the program tells
   you honestly and keeps logging at least the power.
+- Blackout detection can't tell a real outage from someone unplugging the
+  plug — for the plug those are the same event. And if the power went out
+  several times within one gap, it's counted as one outage (the counter
+  only remembers the last time power came back).
 
 ## Something's not working?
 

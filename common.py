@@ -14,4 +14,6 @@ def load_config():
     cfg.setdefault("voltage_norm", [207, 253])
     cfg.setdefault("log_file", "power_log.csv")
     cfg["log_path"] = BASE / cfg["log_file"]
+    cfg["outages_path"] = BASE / "outages.csv"
+    cfg["state_path"] = BASE / "monitor_state.json"
     return cfg

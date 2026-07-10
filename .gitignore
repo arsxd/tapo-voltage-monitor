@@ -1,5 +1,7 @@
 # measurement data — timestamps reveal when you are (not) at home
 power_log.csv
+outages.csv
+monitor_state.json
 *.png
 !screenshots/*.png
 

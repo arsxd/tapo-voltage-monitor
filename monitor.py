@@ -16,8 +16,10 @@ Setup:
 
 import asyncio
 import csv
+import json
 import os
 import sys
+import time
 from datetime import datetime
 
 from kasa import Discover
@@ -25,6 +27,9 @@ from kasa import Discover
 from common import load_config
 
 CFG = load_config()
+
+# on_time counter drift/latency tolerance before we call it a power loss
+OUTAGE_MARGIN_S = 60
 
 
 async def connect(ip, email, password):
@@ -43,13 +48,61 @@ async def probe_mode(device):
 
 
 async def read_sample(device, mode):
-    """Return (voltage_V or None, power_W)."""
+    """Return (voltage_V or None, power_W, on_time_s or None)."""
     if mode == "voltage":
-        res = await device.protocol.query({"get_emeter_data": None})
+        res = await device.protocol.query(
+            {"get_emeter_data": None, "get_device_info": None})
         d = res["get_emeter_data"]
-        return d["voltage_mv"] / 1000.0, d.get("power_mw", 0) / 1000.0
-    res = await device.protocol.query({"get_energy_usage": None})
-    return None, res["get_energy_usage"].get("current_power", 0) / 1000.0
+        on_time = res["get_device_info"].get("on_time")
+        return d["voltage_mv"] / 1000.0, d.get("power_mw", 0) / 1000.0, on_time
+    res = await device.protocol.query(
+        {"get_energy_usage": None, "get_device_info": None})
+    return (None,
+            res["get_energy_usage"].get("current_power", 0) / 1000.0,
+            res["get_device_info"].get("on_time"))
+
+
+def load_state():
+    try:
+        with open(CFG["state_path"], encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_state(state):
+    with open(CFG["state_path"], "w", encoding="utf-8") as f:
+        json.dump(state, f)
+
+
+def check_outage(plug, on_time, now_ts, state):
+    """Detect a power loss via the plug's on_time counter.
+
+    on_time counts seconds since the plug got power. If it is smaller than
+    it should be given the last observation, the plug rebooted — i.e. power
+    was lost somewhere in between (works across logger restarts too, since
+    state is persisted). Returns (last_seen_ts, restored_ts) or None.
+    """
+    prev = state.get(plug)
+    state[plug] = {"t": now_ts, "on_time": on_time}
+    if prev is None or on_time is None or prev.get("on_time") is None:
+        return None
+    expected = prev["on_time"] + (now_ts - prev["t"])
+    if on_time + OUTAGE_MARGIN_S < expected:
+        restored = now_ts - on_time
+        return prev["t"], max(restored, prev["t"] + 1)
+    return None
+
+
+def record_outage(plug, last_seen_ts, restored_ts):
+    path = CFG["outages_path"]
+    new = not path.exists() or path.stat().st_size == 0
+    iso = lambda ts: datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
+    with open(path, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["last_seen", "power_restored", "plug_name"])
+        w.writerow([iso(last_seen_ts), iso(restored_ts), plug])
 
 
 async def close_quietly(device):
@@ -88,6 +141,7 @@ async def main():
               "voltage column will stay empty.")
 
     write_header = not log_path.exists() or log_path.stat().st_size == 0
+    state = load_state()
     print(f"\nLogging every {interval}s -> {log_path} (Ctrl+C to stop)")
 
     loop = asyncio.get_running_loop()
@@ -99,7 +153,14 @@ async def main():
                 if name not in devices:
                     devices[name] = await connect(ip, email, password)
                     modes[name] = await probe_mode(devices[name])
-                voltage, power = await read_sample(devices[name], modes[name])
+                voltage, power, on_time = await read_sample(devices[name], modes[name])
+                now_ts = time.time()
+                outage = check_outage(name, on_time, now_ts, state)
+                if outage:
+                    record_outage(name, *outage)
+                    print(f"*** POWER OUTAGE detected on '{name}': plug lost "
+                          f"power after {datetime.fromtimestamp(outage[0]):%Y-%m-%d %H:%M:%S}, "
+                          f"restored around {datetime.fromtimestamp(outage[1]):%Y-%m-%d %H:%M:%S}")
                 ts = datetime.now().astimezone().isoformat(timespec="seconds")
                 v_str = f"{voltage:.1f}" if voltage is not None else ""
                 rows.append([ts, name, v_str, f"{power:.1f}"])
@@ -119,6 +180,7 @@ async def main():
                     writer.writerow(["timestamp", "plug_name", "voltage_V", "power_W"])
                     write_header = False
                 writer.writerows(rows)
+            save_state(state)
 
         # fixed cadence: subtract the time spent querying the plugs
         await asyncio.sleep(max(0.5, interval - (loop.time() - cycle_start)))

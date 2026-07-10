@@ -31,6 +31,8 @@ events = [
     (5, 20, 5, 9, -30),
     (5, 20, 55, 1, +24),
 ]
+# one blackout: (day, hour, minute, duration_min) — no samples at all
+outage = (2, 13, 10, 95)
 
 
 def base_voltage(t):
@@ -51,9 +53,13 @@ def event_delta(t):
 with open(LOG_FILE, "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["timestamp", "plug_name", "voltage_V", "power_W"])
+    out_start = start + timedelta(days=outage[0], hours=outage[1], minutes=outage[2])
+    out_end = out_start + timedelta(minutes=outage[3])
     drift = 0.0
     for i in range(minutes):
         t = start + timedelta(minutes=i)
+        if out_start <= t < out_end:
+            continue  # blackout: the plugs are dark, nothing gets logged
         drift = drift * 0.9 + random.uniform(-0.35, 0.35)
         v = base_voltage(t) + drift + event_delta(t)
         for k, plug in enumerate(plugs):
@@ -63,5 +69,14 @@ with open(LOG_FILE, "w", newline="", encoding="utf-8") as f:
             w.writerow([t.isoformat(timespec="seconds"), plug,
                         f"{volt:.1f}", f"{max(0.0, power + random.uniform(-2, 2)):.1f}"])
 
-print(f"Wrote a synthetic week to {LOG_FILE} ({minutes * len(plugs)} rows).")
+outages_file = CFG["outages_path"]
+if not outages_file.exists():
+    with open(outages_file, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["last_seen", "power_restored", "plug_name"])
+        for plug in plugs:
+            w.writerow([out_start.isoformat(timespec="seconds"),
+                        out_end.isoformat(timespec="seconds"), plug])
+
+print(f"Wrote a synthetic week to {LOG_FILE} (incl. one blackout on day 2).")
 print("Run `python dashboard.py` and open the browser to explore it.")

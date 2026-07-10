@@ -23,6 +23,7 @@ from common import load_config
 
 CFG = load_config()
 LOG_FILE = CFG["log_path"]
+OUTAGES_FILE = CFG["outages_path"]
 PORT = CFG["dashboard_port"]
 V_LO, V_HI = CFG["voltage_norm"]
 
@@ -91,14 +92,40 @@ def build_payload(range_key):
         out_plugs[plug] = {"stats": stats, "series": bucketize(samples)}
         all_events += find_events(plug, samples, gap)
 
+    outages, outage_s = [], 0
+    for start, end, plug in read_outages():
+        if end < t_from or start > now:
+            continue
+        outages.append({"plug": plug, "start": start, "end": end})
+        outage_s += min(end, now) - max(start, t_from)
+    outages.sort(key=lambda o: o["start"], reverse=True)
+
     all_events.sort(key=lambda e: e["start"], reverse=True)
     return {
         "plugs": out_plugs,
         "events": all_events[:MAX_EVENTS],
+        "outages": outages[:MAX_EVENTS],
+        "outage_seconds": round(outage_s),
         "norm": [V_LO, V_HI],
         "range": range_key,
         "has_voltage": any(p["stats"]["avg_v"] is not None for p in out_plugs.values()),
     }
+
+
+def read_outages():
+    """outages.csv -> [(last_seen_ts, restored_ts, plug)]"""
+    rows = []
+    if not OUTAGES_FILE.exists():
+        return rows
+    with open(OUTAGES_FILE, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            try:
+                rows.append((datetime.fromisoformat(row["last_seen"]).timestamp(),
+                             datetime.fromisoformat(row["power_restored"]).timestamp(),
+                             row["plug_name"]))
+            except (ValueError, KeyError):
+                continue
+    return rows
 
 
 def bucketize(samples):
@@ -221,6 +248,9 @@ PAGE = """<!doctype html>
        font-variant-numeric: tabular-nums; }
   tr:last-child td { border-bottom: none; }
   .dir-sag { color: var(--s1); } .dir-surge { color: var(--critical); }
+  .dir-outage { color: var(--ink2); font-weight: 600; }
+  .outage-total { font-size: 13px; margin-bottom: 8px; }
+  .outage-total b { color: var(--critical); }
   .empty { color: var(--muted); font-size: 13px; padding: 10px 0; }
   .tooltip { position: fixed; pointer-events: none; background: var(--surface);
              border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
@@ -259,6 +289,12 @@ PAGE = """<!doctype html>
   <h2>Out-of-norm events</h2>
   <div class="hint">consecutive out-of-range samples grouped together</div>
   <div id="events"></div>
+</div>
+
+<div class="card">
+  <h2>Power outages</h2>
+  <div class="hint">detected via the plug's uptime counter — even if this computer was off too</div>
+  <div id="outages"></div>
 </div>
 
 <footer id="status">Loading…</footer>
@@ -423,13 +459,30 @@ function drawEvents(){
     el.innerHTML = '<div class="empty">None in the selected range 🎉</div>';
     return;
   }
-  el.innerHTML = `<table><tr><th>Start</th><th>Duration</th><th>Plug</th><th>Type</th><th>Extreme</th></tr>` +
+  el.innerHTML =
+    `<table><tr><th>Start</th><th>Duration</th><th>Plug</th><th>Type</th><th>Extreme</th></tr>` +
     DATA.events.map(e => `<tr>
       <td>${fmt(e.start * 1000, true)}</td>
       <td>${fmtDur(e.end - e.start + 3)}</td>
       <td>${e.plug}</td>
       <td class="dir-${e.dir}">${e.dir === 'sag' ? '▼ sag' : '▲ surge'}</td>
       <td><b>${e.extreme.toFixed(1)} V</b></td></tr>`).join('') + '</table>';
+}
+
+function drawOutages(){
+  const el = document.getElementById('outages');
+  if (!DATA.outages.length){
+    el.innerHTML = '<div class="empty">None in the selected range 🎉</div>';
+    return;
+  }
+  el.innerHTML =
+    `<div class="outage-total">Total time without power in this range: <b>${fmtDur(DATA.outage_seconds)}</b></div>` +
+    `<table><tr><th>Went dark after</th><th>Power restored</th><th>Duration</th><th>Plug</th></tr>` +
+    DATA.outages.map(o => `<tr>
+      <td>${fmt(o.start * 1000, true)}</td>
+      <td>${fmt(o.end * 1000, true)}</td>
+      <td>≤ ${fmtDur(o.end - o.start)}</td>
+      <td>${o.plug}</td></tr>`).join('') + '</table>';
 }
 
 function drawRanges(){
@@ -445,6 +498,7 @@ function redraw(){
   if (DATA.has_voltage) drawChart('chart-v', 'legend-v', {voltage: true, unit: 'V'});
   drawChart('chart-p', 'legend-p', {voltage: false, unit: 'W'});
   drawEvents();
+  drawOutages();
 }
 
 async function refresh(){
