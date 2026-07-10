@@ -1,140 +1,174 @@
 # tapo-voltage-monitor
 
-**Log and visualize mains voltage using TP-Link Tapo P110/P115 smart plugs — no extra hardware.**
+**Watch the voltage in your wall outlets using a TP-Link Tapo smart plug — no voltmeter needed.**
 
 [Русская версия](README.ru.md)
 
-Officially, Tapo plugs don't report voltage: the app shows watts only, and the
-known API calls (`get_current_power`, `get_energy_usage`) carry no voltage
-field. But the metering chip inside measures volts and amps anyway (it has to,
-to compute watts), and the firmware answers an undocumented local call —
-`get_emeter_data` — that returns them:
+## Why
 
-```json
-{"current_ma": 744, "voltage_mv": 234120, "power_mw": 141916, "energy_wh": 124}
-```
+A power supply, router or other gadget died at home — and you suspect bad
+electricity? You can check that with a Tapo P110 or P115 smart plug you may
+already own.
 
-This project polls that call every few seconds, logs to CSV, and serves a
-local web dashboard. Useful when appliances keep dying and you suspect your
-mains is sagging or surging — a week of data is a solid argument for your
-utility company.
+The Tapo app only shows watts. But the chip inside the plug actually measures
+voltage too — TP-Link just never shows it anywhere. This program knows how to
+get it out.
+
+It records the voltage every few seconds and shows a friendly page in your
+browser: a chart, live numbers, and a list of every moment the voltage went
+outside the safe range. A week of such records is solid evidence for a
+conversation with your utility company.
 
 ![dashboard](screenshots/dashboard.png)
 
-## Features
+## What the numbers mean
 
-- **Voltage + power logging** from any number of plugs to a plain CSV
-- **Web dashboard** (`localhost:8765`): live tiles, voltage chart with the
-  normal-range band, power chart, time ranges (1h / 24h / 7d / all), dark mode
-- **Sags stay visible at any zoom**: long ranges are averaged into ~500
-  points, but each point keeps its min–max envelope, and out-of-norm extremes
-  are marked red
-- **Out-of-norm events table**: consecutive bad samples grouped into events
-  with start, duration and the extreme value — ready for a complaint
-- **Offline report** (`analyze.py`): per-plug min/avg/max, every excursion,
-  and a PNG chart
-- **Graceful fallback**: if your firmware doesn't answer `get_emeter_data`,
-  it logs power only and tells you so — it never fakes data
-- No cloud, no external services: everything stays on your machine.
-  Dashboard has zero dependencies (stdlib only); the logger needs `python-kasa`.
+In 230 V countries the standard allows **207 to 253 V** — that's the gray
+band on the chart. As long as the line stays inside it, all is well. When the
+voltage strays outside, that's trouble: the program marks the moment in red
+and adds it to the events table — when it happened, how long it lasted and
+how far it went. (Live in a 120 V country? Set `voltage_norm` to
+`[114, 126]` in the config.)
 
-## Requirements
+## What you need
 
-- TP-Link **Tapo P110 or P115** plug (verified on P110 EU, hw 1.0,
-  fw 1.4.6; P110M should work too). P100/P105 have no metering chip.
-- A TP-Link (Tapo) account, with **Third-Party Compatibility enabled**:
-  Tapo app → Me → Third-Party Services → Third-Party Compatibility.
-  If the plug still refuses connections, toggle it off/on and power-cycle
-  the plug.
-- Python 3.10+
+- **A TP-Link Tapo P110 or P115 smart plug.** The cheaper P100/P105 won't
+  work — they have no metering chip. The plug must be set up in the Tapo app
+  and connected to your Wi-Fi.
+- **A computer to do the recording** (any Windows / Mac / Linux machine on
+  the same home network). While it's off or asleep, recording pauses.
+- **Python** — a free runtime this program runs on. Download it from
+  [python.org/downloads](https://www.python.org/downloads/) and make sure to
+  tick **"Add Python to PATH"** during installation.
 
-## Quick start
+## Setup (once, ~10 minutes)
 
-```bash
+### Step 1. Allow access to the plug
+
+In the Tapo app on your phone: **Me → Third-Party Services → Third-Party
+Compatibility → enable**. Without this the plug refuses to talk to the
+program. If connections still fail later, toggle the setting off and on
+again and unplug the plug from the wall for 10 seconds.
+
+### Step 2. Find the plug's address
+
+Every device on your home network has an address like `192.168.1.135`.
+You can see it in the Tapo app: open the plug → gear icon → **Device Info**
+→ the IP line.
+
+It's a good idea to "pin" that address in your router settings (the feature
+is usually called DHCP reservation or "static IP") — otherwise the router
+may hand the plug a different address one day and the program will lose it.
+Don't know how? No problem — just re-check the address if things stop working.
+
+### Step 3. Download and install the program
+
+Open a terminal (on Windows: press Start, type `powershell`, Enter) and run
+these one by one:
+
+```
 git clone https://github.com/olehzhelyapov/tapo-voltage-monitor
 cd tapo-voltage-monitor
 pip install -r requirements.txt
 ```
 
-1. Edit `config.json` — your plugs' names and IPs:
+No `git`? Even simpler: on the project's GitHub page press the green
+**Code → Download ZIP** button, unpack it anywhere, open a terminal in that
+folder and run just `pip install -r requirements.txt`.
 
-   ```json
-   {
-     "plugs": { "living_room": "192.168.1.135", "bedroom": "192.168.1.129" },
-     "interval_seconds": 3,
-     "dashboard_port": 8765,
-     "voltage_norm": [207, 253]
-   }
-   ```
+### Step 4. Enter your plugs
 
-   Tip: reserve the plugs' IPs in your router (DHCP reservation), otherwise
-   they will change one day and the monitor will lose them.
-   `voltage_norm` is `[207, 253]` for 230 V countries (±10 %); use
-   `[114, 126]` for 120 V regions.
+Open `config.json` with any text editor and put in your own addresses.
+Name the plugs whatever feels natural:
 
-2. Set your TP-Link account credentials as environment variables
-   (they are never written to any file):
-
-   ```bash
-   # Linux / macOS
-   export TAPO_EMAIL="you@example.com" TAPO_PASSWORD="..."
-   # Windows (persists for future sessions)
-   setx TAPO_EMAIL "you@example.com"
-   setx TAPO_PASSWORD "..."
-   ```
-
-3. Run:
-
-   ```bash
-   python monitor.py      # starts logging to power_log.csv
-   python dashboard.py    # serves http://localhost:8765
-   ```
-
-   On Windows, `start.bat` launches both and opens the browser.
-
-**No plugs yet?** `python demo_data.py` writes a synthetic week of data so
-you can explore the dashboard first.
-
-## CSV format
-
-```csv
-timestamp,plug_name,voltage_V,power_W
-2026-07-10T18:50:14+03:00,living_room,234.3,169.9
+```json
+{
+  "plugs": { "living_room": "192.168.1.135", "bedroom": "192.168.1.129" },
+  "interval_seconds": 3,
+  "dashboard_port": 8765,
+  "voltage_norm": [207, 253]
+}
 ```
 
-Append-only; safe to stop and restart the monitor at any time.
+One plug is fine too — just keep a single line.
 
-## Accuracy & limitations
+### Step 5. Give the program your Tapo login
 
-- The plug's meter is not a calibrated voltmeter: expect **±1–2 V** absolute
-  error. Trends, sags and surges are what it's good at.
-- One sample every ~3 s (the chip itself updates about once a second).
-  Events shorter than a few seconds — and especially microsecond transients,
-  the classic electronics killer — are invisible to any smart plug. If your
-  log looks clean but devices still die, suspect transients and get a surge
-  protector / UPS.
-- `get_emeter_data` is undocumented. TP-Link may remove it in a future
-  firmware — if that happens the monitor drops to power-only logging and
-  says so.
+The program connects to the plugs with your Tapo app email and password.
+To keep the password out of the files, it's stored in your system's
+environment. In the terminal run (with your own values):
 
-## Troubleshooting
+```
+# Windows — then CLOSE the terminal and open a new one
+setx TAPO_EMAIL "you@example.com"
+setx TAPO_PASSWORD "your_password"
 
-| Symptom | Fix |
+# Mac / Linux
+export TAPO_EMAIL="you@example.com" TAPO_PASSWORD="your_password"
+```
+
+## Using it
+
+On Windows, double-click **start.bat** in the program folder. Two black
+windows appear (the data collector and the mini-site with the charts — don't
+close them, minimizing is fine) and your browser opens with the dashboard.
+
+If the browser didn't open, type **http://localhost:8765** in the address bar.
+
+The buttons in the top-right corner switch the period: hour, day, week, all
+time. The page refreshes itself every 10 seconds.
+
+On Mac and Linux run `python monitor.py` and `python dashboard.py` in two
+terminals instead of start.bat.
+
+**Want a preview before buying anything?** Run `python demo_data.py` — it
+invents a plausible week of data so you can explore the dashboard with no
+plugs at all.
+
+To gather useful evidence, let the computer run for at least a day — ideally
+a week — and disable sleep mode (Settings → System → Power → Sleep: never),
+or the recording will keep pausing.
+
+## Honest limitations
+
+- The plug is not a professional instrument: readings can be off by 1–2 V.
+  But sags and surges — the interesting part — show up perfectly.
+- One reading every 3 seconds. Very short spikes (fractions of a second) are
+  physically invisible to any smart plug. If your chart looks perfectly calm
+  but devices keep dying, the likely culprit is exactly such micro-spikes —
+  and the cure is a good surge protector or a UPS, not more measuring.
+- The way we read voltage is unofficial (TP-Link doesn't document it). A
+  future firmware update could remove it — in that case the program tells
+  you honestly and keeps logging at least the power.
+
+## Something's not working?
+
+| What happened | What to do |
 |---|---|
-| `Unauthorized / FORBIDDEN` on connect | Enable Third-Party Compatibility (see above), then power-cycle the plug; give it a few minutes |
-| `discover_single` times out | Wrong IP, or the plug is on another subnet/VLAN; check the router's client list |
-| Voltage column empty | Your firmware doesn't answer `get_emeter_data` — update the firmware in the Tapo app and restart the monitor |
-| Dashboard empty | Is `monitor.py` running? Does `power_log.csv` grow? |
+| `FORBIDDEN` or `Unauthorized` error | Step 1 wasn't done or hasn't reached the plug yet: toggle Third-Party Compatibility off/on, unplug the plug for 10 seconds, wait a couple of minutes |
+| The plug can't be found | Check the address (step 2) — the router may have changed it. The computer and the plug must be on the same network |
+| Voltage column is empty | Your firmware doesn't expose voltage — update the plug in the Tapo app (gear icon → Firmware Update) and restart the program |
+| Dashboard is empty / "No data" | Make sure the monitor.py window is open and printing numbers |
+| `python is not recognized...` | Python was installed without the "Add Python to PATH" checkbox — reinstall with it ticked |
 
-## How it works
+## For the curious: how it works
 
-`monitor.py` connects locally (KLAP protocol) via
-[python-kasa](https://github.com/python-kasa/python-kasa) and issues a raw
-`{"get_emeter_data": null}` query — the same transport the Tapo app uses,
-just a call the app never makes. Nothing goes through the TP-Link cloud
-except the initial handshake credentials check. The trick was found by
-comparing device dumps collected by the python-kasa community.
+Everything is written to a plain `power_log.csv` file — you can open it in
+Excel. The program talks to the plug directly over your home network
+(nothing is sent to the internet) using the
+[python-kasa](https://github.com/python-kasa/python-kasa) library, and asks
+it an undocumented command — `get_emeter_data` — the one where the firmware
+reveals volts and amps:
+
+```json
+{"current_ma": 744, "voltage_mv": 234120, "power_mw": 141916}
+```
+
+The trick was found by comparing device dumps collected by the python-kasa
+community. There's also `analyze.py` — it produces a text report and a chart
+image without the browser.
 
 ## License
 
-MIT. Not affiliated with TP-Link. Use at your own risk.
+MIT — use it freely. Not affiliated with TP-Link. We take no responsibility
+for burned-out electronics — though saving them is the whole point :)
