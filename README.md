@@ -49,7 +49,13 @@ resets, the tool knows the power was out — even if your computer was off
 during the outage. A week of such records is solid evidence for a
 conversation with your utility company.
 
-![dashboard](screenshots/dashboard.png)
+### Screenshots
+
+Captured in Chrome from the running dashboard with synthetic readings and appliance tests.
+
+![Dashboard overview with appliance list and power chart](screenshots/dashboard.png)
+
+![Appliance costs with monthly and yearly estimates](screenshots/appliance-costs.png)
 
 ## What the numbers mean
 
@@ -202,7 +208,9 @@ The trick was found by comparing device dumps collected by the python-kasa
 community. There's also `analyze.py` — it produces a text report and a chart
 image without the browser.
 
-## License
+## Credits and license
+
+This project builds on [Oleh Zhelyapov’s Tapo Voltage Monitor](https://github.com/KartoshaHv/tapo-voltage-monitor). The dashboard uses [Bilal Abdullah Gürşen’s Liquid Glass engine](https://github.com/bilalgursen/liquid-glass), which credits [Kelvin Zhang’s Glisse](https://github.com/0kzh/glisse) for its bezel optics. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the MIT terms.
 
 MIT — use it freely. Not affiliated with TP-Link. We take no responsibility
 for burned-out electronics — though saving them is the whole point :)
