@@ -8,3 +8,19 @@ monitor_state.json
 .env
 __pycache__/
 *.pyc
+
+sessions.json
+sessions.tmp
+power_log.legacy.csv
+power_log.tmp
+.home-router
+
+plug_history.sqlite3*
+
+# Local settings, dependencies and temporary exports
+config.local.json
+.venv/
+.env.*
+.DS_Store
+*.pdf
+*.xlsx

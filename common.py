@@ -7,7 +7,9 @@ BASE = Path(__file__).parent
 
 
 def load_config():
-    with open(BASE / "config.json", encoding="utf-8") as f:
+    local_config = BASE / "config.local.json"
+    config_path = local_config if local_config.exists() else BASE / "config.json"
+    with config_path.open(encoding="utf-8") as f:
         cfg = json.load(f)
     cfg.setdefault("interval_seconds", 3)
     cfg.setdefault("dashboard_port", 8765)

@@ -1,5 +1,32 @@
 # tapo-voltage-monitor
 
+A local dashboard for the TP-Link Tapo P110. Watch power, voltage and current, record appliance and standby tests, and estimate running costs. The dashboard also supports Kerala KSEB domestic tariff estimates and an optional household forecast from manually entered main-meter readings.
+
+## Quick start on macOS
+
+```sh
+git clone https://github.com/arsxd/tapo-voltage-monitor
+cd tapo-voltage-monitor
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+"./Start Tapo Monitor.command"
+```
+
+Enter the plug's IPv4 address and your TP-Link account login when prompted. Keep Terminal open while recording. Open [the local dashboard](http://localhost:8765/) if it does not open automatically.
+
+To enable optional Keychain storage, run `swiftc tapo-keychain.swift -o .venv/bin/tapo-keychain` before launching. This requires the macOS command-line developer tools.
+
+Use **Appliance costs** to select a representative test and enter monthly usage. Configure rates under **Electricity pricing**. Household forecasts use cumulative readings from the main meter. Usage settings and manual readings are stored in the current browser. See [plug history](HISTORY.md) for backfill and import behavior.
+
+The launcher offers phone access over your home Wi-Fi. Keep the Mac running while using the dashboard. Local configuration, logs and appliance recordings are ignored by Git. The original project is [KartoshaHv/tapo-voltage-monitor](https://github.com/KartoshaHv/tapo-voltage-monitor).
+
+## Tests
+
+Run `.venv/bin/python -m unittest test_dashboard test_plug_history` from the project directory.
+
+## Manual setup and background
+
+
 **Watch the voltage in your wall outlets using a TP-Link Tapo smart plug — no voltmeter needed.**
 
 [Русская версия](README.ru.md)
@@ -70,7 +97,7 @@ Open a terminal (on Windows: press Start, type `powershell`, Enter) and run
 these one by one:
 
 ```
-git clone https://github.com/KartoshaHv/tapo-voltage-monitor
+git clone https://github.com/arsxd/tapo-voltage-monitor
 cd tapo-voltage-monitor
 pip install -r requirements.txt
 ```

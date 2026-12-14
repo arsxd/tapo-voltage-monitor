@@ -69,7 +69,7 @@ Compatibility → включить**. Без этого розетка не бу
 по очереди:
 
 ```
-git clone https://github.com/KartoshaHv/tapo-voltage-monitor
+git clone https://github.com/arsxd/tapo-voltage-monitor
 cd tapo-voltage-monitor
 pip install -r requirements.txt
 ```
