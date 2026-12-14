@@ -1,4 +1,4 @@
-python-kasa>=0.7
+python-kasa>=0.13.0
 matplotlib>=3.8
 segno==1.6.6
 openpyxl>=3.1.5
