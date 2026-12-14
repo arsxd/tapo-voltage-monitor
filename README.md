@@ -2,6 +2,20 @@
 
 A local dashboard for the TP-Link Tapo P110. Watch power, voltage and current, record appliance and standby tests, and estimate running costs. The dashboard also supports Kerala KSEB domestic tariff estimates and an optional household forecast from manually entered main-meter readings.
 
+## Screenshots
+
+The home dashboard in Chrome with demo readings.
+
+### Light theme
+
+![Light-theme home dashboard with live readings, appliance list and power chart](screenshots/home-light.png)
+
+### Dark theme
+
+![Dark-theme home dashboard with live readings, appliance list and power chart](screenshots/dashboard.png)
+
+[View the appliance cost planner](screenshots/appliance-costs.png)
+
 ## Quick start on macOS
 
 ```sh
@@ -48,14 +62,6 @@ internal "seconds since power came back" counter, and when that counter
 resets, the tool knows the power was out — even if your computer was off
 during the outage. A week of such records is solid evidence for a
 conversation with your utility company.
-
-### Screenshots
-
-Captured in Chrome from the running dashboard with synthetic readings and appliance tests.
-
-![Dashboard overview with appliance list and power chart](screenshots/dashboard.png)
-
-![Appliance costs with monthly and yearly estimates](screenshots/appliance-costs.png)
 
 ## What the numbers mean
 
