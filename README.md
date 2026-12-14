@@ -4,17 +4,15 @@ A local dashboard for the TP-Link Tapo P110. Watch power, voltage and current, r
 
 ## Screenshots
 
-The home dashboard in Chrome with demo readings.
+Captured in Chrome with demo readings.
 
-### Light theme
+### Home dashboard
 
-![Light-theme home dashboard with live readings, appliance list and power chart](screenshots/home-light.png)
+![Home dashboard with live readings, appliance list and power chart](screenshots/home-light.png)
 
-### Dark theme
+### Appliance cost planner
 
-![Dark-theme home dashboard with live readings, appliance list and power chart](screenshots/dashboard.png)
-
-[View the appliance cost planner](screenshots/appliance-costs.png)
+![Appliance cost planner with a selected recording and monthly and yearly estimates](screenshots/appliance-costs.png)
 
 ## Quick start on macOS
 
