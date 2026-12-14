@@ -1,10 +1,9 @@
-# tapo-voltage-monitor
+# Tapo Voltage Monitor
 
-A local dashboard for the TP-Link Tapo P110. Watch power, voltage and current, record appliance and standby tests, and estimate running costs. The dashboard also supports Kerala KSEB domestic tariff estimates and an optional household forecast from manually entered main-meter readings.
+[![Tests](https://github.com/arsxd/tapo-voltage-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/arsxd/tapo-voltage-monitor/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Screenshots
-
-Captured in Chrome with demo readings.
+A local energy dashboard for the TP-Link Tapo P110. Track live power, voltage and current, compare appliance tests, and estimate running costs using a flat rate or Kerala's KSEB domestic tariff.
 
 ### Home dashboard
 
@@ -14,7 +13,11 @@ Captured in Chrome with demo readings.
 
 ![Appliance cost planner with a selected recording and monthly and yearly estimates](screenshots/appliance-costs.png)
 
+Screenshots show the running app with synthetic readings.
+
 ## Quick start on macOS
+
+You need Python 3, a P110 configured in the Tapo app, the plug's LAN IPv4 address and your TP-Link login. Keep your Mac and plug on the same home network. If the Tapo app offers **Third-Party Compatibility**, check that setting if the plug refuses local access.
 
 ```sh
 git clone https://github.com/arsxd/tapo-voltage-monitor
@@ -24,197 +27,45 @@ python3 -m venv .venv
 "./Start Tapo Monitor.command"
 ```
 
-Enter the plug's IPv4 address and your TP-Link account login when prompted. Keep Terminal open while recording. Open [the local dashboard](http://localhost:8765/) if it does not open automatically.
+Enter the address listed in the plug's **Device Info** and follow the login prompts. The launcher opens [the dashboard](http://localhost:8765/). Keep its Terminal window open while recording and press Ctrl+C to stop.
 
-To enable optional Keychain storage, run `swiftc tapo-keychain.swift -o .venv/bin/tapo-keychain` before launching. This requires the macOS command-line developer tools.
+For optional Keychain support, install the macOS command-line developer tools and run `swiftc tapo-keychain.swift -o .venv/bin/tapo-keychain` before launching. Use `"./Start Tapo Monitor.command" --change-login` to enter a different login.
 
-Use **Appliance costs** to select a representative test and enter monthly usage. Configure rates under **Electricity pricing**. Household forecasts use cumulative readings from the main meter. Usage settings and manual readings are stored in the current browser. See [plug history](HISTORY.md) for backfill and import behavior.
+## Try it without a plug
 
-The launcher offers phone access over your home Wi-Fi. Keep the Mac running while using the dashboard. Local configuration, logs and appliance recordings are ignored by Git. The original project is [KartoshaHv/tapo-voltage-monitor](https://github.com/KartoshaHv/tapo-voltage-monitor).
+From a **fresh clone** with dependencies installed, run these commands, then open [localhost:8765](http://localhost:8765/). Stop any other dashboard using that port first. The demo generates a week of synthetic readings in the configured log and refuses to overwrite a populated log.
 
-## Tests
-
-Run `.venv/bin/python -m unittest test_dashboard test_plug_history` from the project directory.
-
-## Manual setup and background
-
-
-**Watch the voltage in your wall outlets using a TP-Link Tapo smart plug — no voltmeter needed.**
-
-[Русская версия](README.ru.md)
-
-## Why
-
-A power supply, router or other gadget died at home — and you suspect bad
-electricity? You can check that with a Tapo P110 or P115 smart plug you may
-already own.
-
-The Tapo app only shows watts. But the chip inside the plug actually measures
-voltage too — TP-Link just never shows it anywhere. This program knows how to
-get it out.
-
-It records the voltage every few seconds and shows a friendly page in your
-browser: a chart, live numbers, and a list of every moment the voltage went
-outside the safe range. It also detects **blackouts**: the plug has an
-internal "seconds since power came back" counter, and when that counter
-resets, the tool knows the power was out — even if your computer was off
-during the outage. A week of such records is solid evidence for a
-conversation with your utility company.
-
-## What the numbers mean
-
-In 230 V countries the standard allows **207 to 253 V** — that's the gray
-band on the chart. As long as the line stays inside it, all is well. When the
-voltage strays outside, that's trouble: the program marks the moment in red
-and adds it to the events table — when it happened, how long it lasted and
-how far it went. (Live in a 120 V country? Set `voltage_norm` to
-`[114, 126]` in the config.)
-
-## What you need
-
-- **A TP-Link Tapo P110 or P115 smart plug.** The cheaper P100/P105 won't
-  work — they have no metering chip. The plug must be set up in the Tapo app
-  and connected to your Wi-Fi.
-- **A computer to do the recording** (any Windows / Mac / Linux machine on
-  the same home network). While it's off or asleep, recording pauses.
-- **Python** — a free runtime this program runs on. Download it from
-  [python.org/downloads](https://www.python.org/downloads/) and make sure to
-  tick **"Add Python to PATH"** during installation.
-
-## Setup (once, ~10 minutes)
-
-### Step 1. Allow access to the plug
-
-In the Tapo app on your phone: **Me → Third-Party Services → Third-Party
-Compatibility → enable**. Without this the plug refuses to talk to the
-program. If connections still fail later, toggle the setting off and on
-again and unplug the plug from the wall for 10 seconds.
-
-### Step 2. Find the plug's address
-
-Every device on your home network has an address like `192.168.1.135`.
-You can see it in the Tapo app: open the plug → gear icon → **Device Info**
-→ the IP line.
-
-It's a good idea to "pin" that address in your router settings (the feature
-is usually called DHCP reservation or "static IP") — otherwise the router
-may hand the plug a different address one day and the program will lose it.
-Don't know how? No problem — just re-check the address if things stop working.
-
-### Step 3. Download and install the program
-
-Open a terminal (on Windows: press Start, type `powershell`, Enter) and run
-these one by one:
-
-```
-git clone https://github.com/arsxd/tapo-voltage-monitor
-cd tapo-voltage-monitor
-pip install -r requirements.txt
+```sh
+.venv/bin/python demo_data.py
+.venv/bin/python dashboard.py
 ```
 
-No `git`? Even simpler: on the project's GitHub page press the green
-**Code → Download ZIP** button, unpack it anywhere, open a terminal in that
-folder and run just `pip install -r requirements.txt`.
+Choose **7d** to see the full sample period. For a manual launch, custom configuration or multiple plugs, see [manual setup](docs/manual-setup.md).
 
-### Step 4. Enter your plugs
+## Use the dashboard
 
-Open `config.json` with any text editor and put in your own addresses.
-Name the plugs whatever feels natural:
+| Task | Where to start |
+| --- | --- |
+| Monitor a plug | **Live** shows readings and charts. Voltage and current depend on what the plug exposes. |
+| Measure an appliance | **Start test** records a named run. Drag on the chart to tag an earlier interval. |
+| Compare operating costs | **Appliance costs** lets you pick a recorded run or average eligible tests and enter expected monthly use. |
+| Measure idle use | Record a separate standby test with the appliance powered but unused. |
+| Estimate your household bill | Under **Pricing**, add cumulative readings from your main electricity meter and an expected bill date. |
+| Recover supported plug history | See [plug history and file import](HISTORY.md) for the available readings and how they are combined with the local log. |
 
-```json
-{
-  "plugs": { "living_room": "192.168.1.135", "bedroom": "192.168.1.129" },
-  "interval_seconds": 3,
-  "dashboard_port": 8765,
-  "voltage_norm": [207, 253]
-}
-```
+## Data and limitations
 
-One plug is fine too — just keep a single line.
+- Live logging, the dashboard and phone access require the host computer to be running. Some P110 firmware exposes stored history that can fill gaps after reconnecting.
+- A P110 measures the connected load. Household forecasts use manually entered main-meter readings and assume the observed daily usage continues. KSEB estimates use the configured tariff assumptions and can differ from the utility bill.
+- The desktop dashboard listens on loopback. The optional PIN-paired phone relay is for trusted home Wi-Fi and uses HTTP. Keep it off public networks and do not forward the port through your router.
+- Plug configuration and logs stay in the project directory. Pricing preferences, usage settings and manual meter readings stay in the browser that entered them.
 
-### Step 5. Give the program your Tapo login
+## Development
 
-The program connects to the plugs with your Tapo app email and password.
-To keep the password out of the files, it's stored in your system's
-environment. In the terminal run (with your own values):
-
-```
-# Windows — then CLOSE the terminal and open a new one
-setx TAPO_EMAIL "you@example.com"
-setx TAPO_PASSWORD "your_password"
-
-# Mac / Linux
-export TAPO_EMAIL="you@example.com" TAPO_PASSWORD="your_password"
-```
-
-## Using it
-
-On Windows, double-click **start.bat** in the program folder. Two black
-windows appear (the data collector and the mini-site with the charts — don't
-close them, minimizing is fine) and your browser opens with the dashboard.
-
-If the browser didn't open, type **http://localhost:8765** in the address bar.
-
-The buttons in the top-right corner switch the period: hour, day, week, all
-time. The page refreshes itself every 10 seconds.
-
-On Mac and Linux run `python monitor.py` and `python dashboard.py` in two
-terminals instead of start.bat.
-
-**Want a preview before buying anything?** Run `python demo_data.py` — it
-invents a plausible week of data so you can explore the dashboard with no
-plugs at all.
-
-To gather useful evidence, let the computer run for at least a day — ideally
-a week — and disable sleep mode (Settings → System → Power → Sleep: never),
-or the recording will keep pausing.
-
-## Honest limitations
-
-- The plug is not a professional instrument: readings can be off by 1–2 V.
-  But sags and surges — the interesting part — show up perfectly.
-- One reading every 3 seconds. Very short spikes (fractions of a second) are
-  physically invisible to any smart plug. If your chart looks perfectly calm
-  but devices keep dying, the likely culprit is exactly such micro-spikes —
-  and the cure is a good surge protector or a UPS, not more measuring.
-- The way we read voltage is unofficial (TP-Link doesn't document it). A
-  future firmware update could remove it — in that case the program tells
-  you honestly and keeps logging at least the power.
-- Blackout detection can't tell a real outage from someone unplugging the
-  plug — for the plug those are the same event. And if the power went out
-  several times within one gap, it's counted as one outage (the counter
-  only remembers the last time power came back).
-
-## Something's not working?
-
-| What happened | What to do |
-|---|---|
-| `FORBIDDEN` or `Unauthorized` error | Step 1 wasn't done or hasn't reached the plug yet: toggle Third-Party Compatibility off/on, unplug the plug for 10 seconds, wait a couple of minutes |
-| The plug can't be found | Check the address (step 2) — the router may have changed it. The computer and the plug must be on the same network |
-| Voltage column is empty | Your firmware doesn't expose voltage — update the plug in the Tapo app (gear icon → Firmware Update) and restart the program |
-| Dashboard is empty / "No data" | Make sure the monitor.py window is open and printing numbers |
-| `python is not recognized...` | Python was installed without the "Add Python to PATH" checkbox — reinstall with it ticked |
-
-## For the curious: how it works
-
-Everything is written to a plain `power_log.csv` file — you can open it in
-Excel. The program talks to the plug directly over your home network
-(nothing is sent to the internet) using the
-[python-kasa](https://github.com/python-kasa/python-kasa) library, and asks
-it an undocumented command — `get_emeter_data` — the one where the firmware
-reveals volts and amps:
-
-```json
-{"current_ma": 744, "voltage_mv": 234120, "power_mw": 141916}
-```
-
-The trick was found by comparing device dumps collected by the python-kasa
-community. There's also `analyze.py` — it produces a text report and a chart
-image without the browser.
+See [Contributing](CONTRIBUTING.md) for tests, file layout and reporting bugs. Report security issues through the [security policy](SECURITY.md).
 
 ## Credits and license
 
-This project builds on [Oleh Zhelyapov’s Tapo Voltage Monitor](https://github.com/KartoshaHv/tapo-voltage-monitor). The dashboard uses [Bilal Abdullah Gürşen’s Liquid Glass engine](https://github.com/bilalgursen/liquid-glass), which credits [Kelvin Zhang’s Glisse](https://github.com/0kzh/glisse) for its bezel optics. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the MIT terms.
+Based on [Oleh Zhelyapov’s Tapo Voltage Monitor](https://github.com/KartoshaHv/tapo-voltage-monitor). The dashboard bundles [Bilal Abdullah Gürşen’s Liquid Glass engine](https://github.com/bilalgursen/liquid-glass), which credits [Kelvin Zhang’s Glisse](https://github.com/0kzh/glisse) for its bezel optics. See the [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-MIT — use it freely. Not affiliated with TP-Link. We take no responsibility
-for burned-out electronics — though saving them is the whole point :)
+This project is independent of TP-Link and KSEB.

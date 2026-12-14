@@ -20,7 +20,8 @@ if LOG_FILE.exists() and LOG_FILE.stat().st_size > 0:
 
 random.seed(7)
 start = (datetime.now().astimezone() - timedelta(days=7)).replace(second=0, microsecond=0)
-minutes = 7 * 24 * 60
+sample_seconds = max(1, min(10, CFG["interval_seconds"] * 3))
+samples = 7 * 24 * 3600 // sample_seconds
 plugs = list(CFG["plugs"]) or ["living_room", "bedroom"]
 
 # out-of-norm events: (day, hour, minute, duration_min, delta_V)
@@ -56,15 +57,15 @@ with open(LOG_FILE, "w", newline="", encoding="utf-8") as f:
     out_start = start + timedelta(days=outage[0], hours=outage[1], minutes=outage[2])
     out_end = out_start + timedelta(minutes=outage[3])
     drift = 0.0
-    for i in range(minutes):
-        t = start + timedelta(minutes=i)
+    for i in range(samples):
+        t = start + timedelta(seconds=i * sample_seconds)
         if out_start <= t < out_end:
             continue  # blackout: the plugs are dark, nothing gets logged
         drift = drift * 0.9 + random.uniform(-0.35, 0.35)
         v = base_voltage(t) + drift + event_delta(t)
         for k, plug in enumerate(plugs):
             volt = v - 0.3 * k + random.uniform(-0.25, 0.25)
-            power = (150 + 60 * math.sin(i / 173) if k == 0
+            power = (150 + 60 * math.sin(i * sample_seconds / (173 * 60)) if k == 0
                      else 0.7 + (35 if t.hour in (7, 22) else 0))
             w.writerow([t.isoformat(timespec="seconds"), plug,
                         f"{volt:.1f}", f"{max(0.0, power + random.uniform(-2, 2)):.1f}"])
